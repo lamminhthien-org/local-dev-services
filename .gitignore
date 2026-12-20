@@ -19,3 +19,4 @@ Thumbs.db
 
 # Test scratch files
 .tmp-test-*
+e2e/artifacts/

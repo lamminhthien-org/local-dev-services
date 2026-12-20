@@ -1,10 +1,12 @@
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const screenshotsDir = path.resolve(__dirname, "artifacts", "screenshots");
 const appBinary =
   process.env.TAURI_E2E_BINARY ||
   path.resolve(__dirname, "../src-tauri/target/release/local-dev-services");
@@ -84,6 +86,23 @@ export const config = {
     });
 
     await waitForPort(DRIVER_HOST, DRIVER_PORT);
+  },
+
+  afterTest: async (test, _context, { passed }) => {
+    try {
+      fs.mkdirSync(screenshotsDir, { recursive: true });
+      const status = passed ? "pass" : "fail";
+      const safeTitle = `${test.parent}-${test.title}`
+        .replace(/[^a-zA-Z0-9_-]+/g, "_")
+        .slice(0, 100);
+      const filePath = path.join(
+        screenshotsDir,
+        `${Date.now()}-${status}-${safeTitle}.png`,
+      );
+      await browser.saveScreenshot(filePath);
+    } catch (err) {
+      console.warn("Failed to capture screenshot:", err);
+    }
   },
 
   afterSession: async () => {

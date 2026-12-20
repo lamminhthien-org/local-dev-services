@@ -6,7 +6,7 @@ on:
 
 jobs:
   e2e-linux:
-    name: E2E & Unit Tests (Fresh Ubuntu Linux VM)
+    name: E2E Tests (Fresh Ubuntu Linux VM)
     runs-on: ubuntu-22.04
 
     steps:
@@ -22,7 +22,8 @@ jobs:
             librsvg2-dev \
             patchelf \
             webkit2gtk-driver \
-            xvfb
+            xvfb \
+            ffmpeg
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -52,20 +53,40 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Run frontend unit tests & production build check
-        run: |
-          npm run test
-          npm run build
-
-      - name: Run Rust unit tests
-        working-directory: src-tauri
-        run: cargo test
-
       - name: Build Tauri Linux release binary for E2E
         run: npm run tauri build -- --no-bundle
 
       - name: Install E2E test dependencies
         run: npm --prefix e2e install
 
-      - name: Run Tauri E2E tests on virtual display (Xvfb)
-        run: xvfb-run -a npm run test:e2e
+      - name: Run Tauri E2E tests on virtual display (Xvfb) with video recording
+        run: |
+          mkdir -p e2e/artifacts
+          Xvfb :99 -screen 0 1280x720x24 -ac &
+          XVFB_PID=$!
+          sleep 2
+
+          ffmpeg -y -f x11grab -video_size 1280x720 -framerate 15 -i :99 \
+            -c:v libvpx -b:v 1M e2e/artifacts/e2e-recording.webm \
+            > e2e/artifacts/ffmpeg.log 2>&1 &
+          FFMPEG_PID=$!
+
+          set +e
+          DISPLAY=:99 npm run test:e2e
+          TEST_EXIT=$?
+          set -e
+
+          kill -INT "$FFMPEG_PID" 2>/dev/null || true
+          wait "$FFMPEG_PID" 2>/dev/null || true
+          kill "$XVFB_PID" 2>/dev/null || true
+
+          exit "$TEST_EXIT"
+
+      - name: Upload E2E video and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-linux-artifacts
+          path: e2e/artifacts/
+          if-no-files-found: warn
+          retention-days: 14
