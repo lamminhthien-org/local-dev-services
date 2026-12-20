@@ -7,7 +7,7 @@ import {
   ShieldCheck,
   X,
 } from "lucide-react";
-import type { AppSnapshot, CatalogItem } from "../types/models";
+import type { AppSnapshot, CatalogCategory, CatalogItem } from "../types/models";
 import { ConfirmDialog } from "./ConfirmDialog";
 
 export interface CatalogPageProps {
@@ -21,6 +21,17 @@ export interface CatalogPageProps {
   onInstallPackage: (formula: string) => Promise<void> | void;
   onInstallCerbos: () => Promise<void> | void;
 }
+
+type CategoryFilter = "all" | CatalogCategory;
+
+const CATEGORY_TABS: { id: CategoryFilter; label: string }[] = [
+  { id: "all", label: "All" },
+  { id: "services", label: "Services" },
+  { id: "runtimesAndIdes", label: "Runtimes & IDEs" },
+  { id: "dbAndApi", label: "DB & API" },
+  { id: "aiClis", label: "AI CLIs" },
+  { id: "devTools", label: "Dev Tools" },
+];
 
 const isCerbosItem = (item: CatalogItem): boolean => {
   const id = item.id.toLowerCase();
@@ -45,23 +56,46 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
   onInstallCerbos,
 }) => {
   const [query, setQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>("all");
   const [confirmCerbosOpen, setConfirmCerbosOpen] = useState(false);
 
   const managerDetected = snapshot.managerPath !== null;
   const trimmedQuery = query.trim();
   const canRemoteSearch = managerDetected && trimmedQuery.length >= 2 && !busy && !searching;
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<CategoryFilter, number> = {
+      all: snapshot.catalog.length,
+      services: 0,
+      runtimesAndIdes: 0,
+      dbAndApi: 0,
+      aiClis: 0,
+      devTools: 0,
+    };
+    for (const item of snapshot.catalog) {
+      const cat = item.category ?? "services";
+      counts[cat] = (counts[cat] ?? 0) + 1;
+    }
+    return counts;
+  }, [snapshot.catalog]);
+
   const filteredSuggested = useMemo(() => {
-    if (!trimmedQuery) return snapshot.catalog;
+    const byCategory =
+      selectedCategory === "all"
+        ? snapshot.catalog
+        : snapshot.catalog.filter(
+            (item) => (item.category ?? "services") === selectedCategory,
+          );
+    if (!trimmedQuery) return byCategory;
     const lower = trimmedQuery.toLowerCase();
-    return snapshot.catalog.filter(
+    return byCategory.filter(
       (item) =>
         item.name.toLowerCase().includes(lower) ||
         item.formula.toLowerCase().includes(lower) ||
         item.description.toLowerCase().includes(lower) ||
         item.id.toLowerCase().includes(lower),
     );
-  }, [snapshot.catalog, trimmedQuery]);
+  }, [snapshot.catalog, selectedCategory, trimmedQuery]);
 
   const installedServiceIds = useMemo(() => {
     const set = new Set<string>();
@@ -105,9 +139,16 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
         <div className="space-y-2">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="space-y-0.5">
-              <h4 className="text-sm font-semibold text-slate-900">
-                {item.name}
-              </h4>
+              <div className="flex items-center gap-1.5">
+                <h4 className="text-sm font-semibold text-slate-900">
+                  {item.name}
+                </h4>
+                {item.kind === "cask" && (
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-slate-500">
+                    {snapshot.os === "windows" ? "App" : "Cask"}
+                  </span>
+                )}
+              </div>
               <code className="selectable inline-block rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-600">
                 {item.formula}
               </code>
@@ -256,10 +297,50 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
 
       {/* Suggested Packages Section */}
       <section className="space-y-3">
-        <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-          <Package className="h-3.5 w-3.5" />
-          Suggested Packages ({filteredSuggested.length})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <Package className="h-3.5 w-3.5" />
+            Suggested Packages ({filteredSuggested.length})
+          </h3>
+        </div>
+
+        {/* Category Filter Tabs */}
+        <div
+          role="tablist"
+          aria-label="Catalog categories"
+          className="flex flex-wrap gap-1.5"
+        >
+          {CATEGORY_TABS.filter(
+            (tab) => tab.id === "all" || categoryCounts[tab.id] > 0,
+          ).map((tab) => {
+            const active = selectedCategory === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSelectedCategory(tab.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? "bg-amber-600 text-white shadow-2xs"
+                    : "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`rounded-full px-1.5 py-0.25 text-[10px] ${
+                    active
+                      ? "bg-amber-700/80 text-amber-50"
+                      : "bg-slate-100 text-slate-500"
+                  }`}
+                >
+                  {categoryCounts[tab.id]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
         {filteredSuggested.length === 0 ? (
           <div className="rounded-xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-xs text-slate-500">

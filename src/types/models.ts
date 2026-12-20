@@ -21,12 +21,23 @@ export interface ManagedService {
   errorLogPath: string | null;
 }
 
+export type CatalogCategory =
+  | "services"
+  | "runtimesAndIdes"
+  | "dbAndApi"
+  | "aiClis"
+  | "devTools";
+
+export type PackageKind = "formula" | "cask";
+
 export interface CatalogItem {
   id: string;
   name: string;
   description: string;
   formula: string;
   note: string | null;
+  category?: CatalogCategory;
+  kind?: PackageKind;
 }
 
 export interface CerbosStatus {

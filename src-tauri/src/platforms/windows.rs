@@ -23,7 +23,10 @@ use uuid::Uuid;
 
 use crate::core::backend::{CommandRunner, PlatformBackend, PlatformRefresh, SystemCommandRunner};
 use crate::core::validation::{is_cerbos_name, safe_name, safe_query};
-use crate::models::{CatalogItem, CerbosStatus, ManagedService, OsPlatform, ServiceAction};
+use crate::models::{
+    CatalogCategory, CatalogItem, CerbosStatus, ManagedService, OsPlatform, PackageKind,
+    ServiceAction,
+};
 
 const TASK_FOLDER_PREFIX: &str = "\\LocalDevServices\\";
 const CERBOS_TASK_NAME: &str = "\\LocalDevServices\\Cerbos";
@@ -880,6 +883,13 @@ impl PlatformBackend for WindowsBackend {
             return Err(format!("Mapped Scoop package name '{scoop_pkg}' is invalid."));
         }
 
+        // Automatically add official curated Scoop buckets when a package specifies one.
+        if let Some((bucket, _pkg)) = scoop_pkg.split_once('/') {
+            if matches!(bucket, "extras" | "java" | "nonportable") {
+                let _ = self.runner.run(manager_path, &["bucket", "add", bucket]);
+            }
+        }
+
         let out = self.runner.run(manager_path, &["install", &scoop_pkg]);
         if out.succeeded() {
             Ok(format!("Installed {scoop_pkg} via Scoop."))
@@ -1410,6 +1420,8 @@ pub fn parse_scoop_search_output(stdout: &str) -> Vec<CatalogItem> {
                 description: "Scoop package".to_string(),
                 formula: candidate.to_string(),
                 note: Some(SCOOP_SEARCH_NOTE.to_string()),
+                category: CatalogCategory::Services,
+                kind: PackageKind::Formula,
             });
         }
     }

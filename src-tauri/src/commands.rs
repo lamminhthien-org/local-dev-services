@@ -8,7 +8,7 @@ use crate::core::log_reader::read_logs;
 use crate::core::temporal::{TemporalController, WEB_UI_ADDRESS};
 use crate::core::validation::{is_cerbos_name, safe_name, safe_query};
 use crate::models::{
-    ActionResponse, AppSnapshot, CatalogItem, InstallManagerResponse, ManagedService,
+    ActionResponse, AppSnapshot, CatalogItem, InstallManagerResponse, ManagedService, PackageKind,
     SearchResponse, ServiceAction, ServiceDetail, ServiceLogs,
 };
 
@@ -95,15 +95,18 @@ impl AppState {
         })
     }
 
-    fn is_known_catalog_or_search_formula(&self, formula: &str) -> bool {
+    fn find_catalog_or_search_item(&self, formula: &str) -> Option<CatalogItem> {
         let os = self.backend.os();
-        if catalog_for_os(os).iter().any(|item| item.formula == formula) {
-            return true;
+        if let Some(item) = catalog_for_os(os).into_iter().find(|item| item.formula == formula) {
+            return Some(item);
         }
-        self.cache
-            .lock()
-            .map(|guard| guard.search_results.iter().any(|item| item.formula == formula))
-            .unwrap_or(false)
+        self.cache.lock().ok().and_then(|guard| {
+            guard
+                .search_results
+                .iter()
+                .find(|item| item.formula == formula)
+                .cloned()
+        })
     }
 
     pub fn handle_perform_service_action(
@@ -157,14 +160,17 @@ impl AppState {
     }
 
     pub fn handle_install_package(&self, formula: &str) -> ActionResponse {
-        if !safe_name(formula) || !self.is_known_catalog_or_search_formula(formula) {
+        let Some(item) = safe_name(formula)
+            .then(|| self.find_catalog_or_search_item(formula))
+            .flatten()
+        else {
             let msg = "Select a current catalog or search result.".to_string();
             return ActionResponse {
                 snapshot: self.build_snapshot(),
                 output: msg.clone(),
                 error: Some(msg),
             };
-        }
+        };
         if is_cerbos_name(formula) {
             let msg =
                 "Cerbos requires explicit confirmation of its official third-party package source."
@@ -186,7 +192,10 @@ impl AppState {
             }
         };
 
-        let result = self.backend.install_package(&manager_path, formula);
+        let result = match item.kind {
+            PackageKind::Cask => self.backend.install_cask(&manager_path, formula),
+            PackageKind::Formula => self.backend.install_package(&manager_path, formula),
+        };
         let snapshot = self.build_snapshot();
         match result {
             Ok(msg) => ActionResponse {

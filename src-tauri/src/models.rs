@@ -57,6 +57,25 @@ pub struct ManagedService {
     pub error_log_path: Option<String>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CatalogCategory {
+    #[default]
+    Services,
+    RuntimesAndIdes,
+    DbAndApi,
+    AiClis,
+    DevTools,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PackageKind {
+    #[default]
+    Formula,
+    Cask,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CatalogItem {
@@ -65,6 +84,10 @@ pub struct CatalogItem {
     pub description: String,
     pub formula: String,
     pub note: Option<String>,
+    #[serde(default)]
+    pub category: CatalogCategory,
+    #[serde(default)]
+    pub kind: PackageKind,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

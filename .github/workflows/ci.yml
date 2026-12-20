@@ -53,3 +53,6 @@ jobs:
         run: |
           cargo test
           cargo check --bins
+
+  e2e-linux:
+    uses: ./.github/workflows/e2e-linux.yml

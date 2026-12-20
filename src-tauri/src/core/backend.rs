@@ -91,6 +91,11 @@ pub trait PlatformBackend: Send + Sync {
     /// Install a regular catalog or search package.
     fn install_package(&self, manager_path: &str, formula: &str) -> Result<String, String>;
 
+    /// Install a cask/GUI package (e.g., `brew install --cask` on macOS).
+    fn install_cask(&self, manager_path: &str, cask: &str) -> Result<String, String> {
+        self.install_package(manager_path, cask)
+    }
+
     /// Search available packages/formulae.
     fn search_packages(&self, manager_path: &str, query: &str) -> Result<Vec<CatalogItem>, String>;
 

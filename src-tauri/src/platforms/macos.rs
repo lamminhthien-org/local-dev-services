@@ -10,8 +10,8 @@ use uuid::Uuid;
 
 use crate::core::backend::{CommandRunner, PlatformBackend, PlatformRefresh, SystemCommandRunner};
 use crate::core::brew_common::{
-    install_brew_formula, locate_brew, perform_brew_service_action, refresh_brew_services,
-    search_brew_formulae,
+    install_brew_cask, install_brew_formula, locate_brew, perform_brew_service_action,
+    refresh_brew_services, search_brew_formulae,
 };
 use crate::core::validation::resolve_binary_in_prefix;
 use crate::models::{CatalogItem, CerbosStatus, ManagedService, OsPlatform, ServiceAction};
@@ -605,6 +605,10 @@ impl PlatformBackend for MacOsBackend {
 
     fn install_package(&self, manager_path: &str, formula: &str) -> Result<String, String> {
         install_brew_formula(self.runner.as_ref(), manager_path, formula)
+    }
+
+    fn install_cask(&self, manager_path: &str, cask: &str) -> Result<String, String> {
+        install_brew_cask(self.runner.as_ref(), manager_path, cask)
     }
 
     fn search_packages(&self, manager_path: &str, query: &str) -> Result<Vec<CatalogItem>, String> {

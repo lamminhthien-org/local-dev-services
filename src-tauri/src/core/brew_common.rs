@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::core::backend::{CommandOutput, CommandRunner};
 use crate::core::validation::{is_cerbos_name, parse_prefix, safe_name, safe_query};
-use crate::models::{CatalogItem, ManagedService, ServiceAction};
+use crate::models::{CatalogCategory, CatalogItem, ManagedService, PackageKind, ServiceAction};
 
 /// Searches `PATH` entries joined with `/brew` followed by `fallback_paths` for a working Homebrew binary.
 /// Verifies each candidate begins with `/`, exists as a regular file, and returns a valid prefix from `brew --prefix`.
@@ -225,6 +225,8 @@ pub fn parse_search_results(stdout: &str) -> Vec<CatalogItem> {
                 description: "Homebrew formula".to_string(),
                 formula: token.to_string(),
                 note: Some("This formula may not provide a Homebrew service.".to_string()),
+                category: CatalogCategory::Services,
+                kind: PackageKind::Formula,
             });
         }
     }
@@ -442,6 +444,30 @@ pub fn install_brew_formula(
         Ok(format!("Homebrew installed {formula}."))
     } else {
         Err(out.failure_message(&format!("Homebrew could not install {formula}")))
+    }
+}
+
+/// Validates `cask` (`safe_name` and not Cerbos) and runs `brew install --cask <cask>`.
+pub fn install_brew_cask(
+    runner: &dyn CommandRunner,
+    brew_path: &str,
+    cask: &str,
+) -> Result<String, String> {
+    if !safe_name(cask) {
+        return Err("Invalid cask name.".to_string());
+    }
+    if is_cerbos_name(cask) {
+        return Err(
+            "Cerbos requires explicit confirmation of the official cerbos/tap/cerbos source."
+                .to_string(),
+        );
+    }
+
+    let out = runner.run(brew_path, &["install", "--cask", cask]);
+    if out.succeeded() {
+        Ok(format!("Homebrew installed cask {cask}."))
+    } else {
+        Err(out.failure_message(&format!("Homebrew could not install cask {cask}")))
     }
 }
 
