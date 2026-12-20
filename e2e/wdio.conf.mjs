@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const artifactsDir = path.resolve(__dirname, "artifacts");
 const screenshotsDir = path.resolve(artifactsDir, "screenshots");
-const videoPath = path.resolve(artifactsDir, "e2e-recording.webm");
+const videoPath = path.resolve(artifactsDir, "e2e-recording.mp4");
 const ffmpegLogPath = path.resolve(artifactsDir, "ffmpeg.log");
 const appBinary =
   process.env.TAURI_E2E_BINARY ||
@@ -35,13 +35,19 @@ function startVideoRecording() {
       "-video_size",
       "1280x720",
       "-framerate",
-      "15",
+      "24",
       "-i",
       process.env.DISPLAY,
       "-c:v",
-      "libvpx",
-      "-b:v",
-      "1M",
+      "libx264",
+      "-preset",
+      "veryfast",
+      "-crf",
+      "22",
+      "-pix_fmt",
+      "yuv420p",
+      "-movflags",
+      "+faststart",
       videoPath,
     ],
     { stdio: ["ignore", logFd, logFd] },
@@ -139,6 +145,11 @@ export const config = {
     try {
       const heading = await $("aside h1");
       await heading.waitForDisplayed({ timeout: 45000 });
+      try {
+        await browser.setWindowRect(0, 0, 1280, 720);
+      } catch {
+        // Window sizing is best-effort on headless Linux WebKitWebDriver.
+      }
     } catch {
       // Proceed to record even if initial render timed out so failures are captured.
     }

@@ -66,6 +66,11 @@ jobs:
           XVFB_PID=$!
           sleep 2
 
+          export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+          if [ -S "${XDG_RUNTIME_DIR}/bus" ]; then
+            export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=${XDG_RUNTIME_DIR}/bus}"
+          fi
+
           set +e
           DISPLAY=:99 \
             HOMEBREW_NO_AUTO_UPDATE=1 \
