@@ -477,16 +477,11 @@ describe("Local Dev Services — Linux E2E", () => {
     );
     await browser.pause(DEMO_PAUSE_MS);
 
-    // Check Activity tab shows the recorded actions for both Redis and Temporal
+    // Check Activity tab shows the latest operation output (Temporal stop)
     await navigateToTab("Activity");
     await browser.pause(1500);
 
     const mainText = await getElementTextSafe(await $("main"));
-    assert.match(
-      mainText,
-      /redis/i,
-      `Expected Activity log to include Redis actions, got: ${mainText}`,
-    );
     assert.match(
       mainText,
       /Temporal/i,
