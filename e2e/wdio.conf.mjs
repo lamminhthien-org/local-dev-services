@@ -6,7 +6,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const screenshotsDir = path.resolve(__dirname, "artifacts", "screenshots");
+const artifactsDir = path.resolve(__dirname, "artifacts");
+const screenshotsDir = path.resolve(artifactsDir, "screenshots");
+const videoPath = path.resolve(artifactsDir, "e2e-recording.webm");
+const ffmpegLogPath = path.resolve(artifactsDir, "ffmpeg.log");
 const appBinary =
   process.env.TAURI_E2E_BINARY ||
   path.resolve(__dirname, "../src-tauri/target/release/local-dev-services");
@@ -15,6 +18,67 @@ const DRIVER_HOST = "127.0.0.1";
 const DRIVER_PORT = 4444;
 
 let tauriDriver;
+let ffmpegProc;
+
+function startVideoRecording() {
+  if (process.platform !== "linux" || !process.env.DISPLAY || ffmpegProc) {
+    return;
+  }
+  fs.mkdirSync(artifactsDir, { recursive: true });
+  const logFd = fs.openSync(ffmpegLogPath, "w");
+  ffmpegProc = spawn(
+    "ffmpeg",
+    [
+      "-y",
+      "-f",
+      "x11grab",
+      "-video_size",
+      "1280x720",
+      "-framerate",
+      "15",
+      "-i",
+      process.env.DISPLAY,
+      "-c:v",
+      "libvpx",
+      "-b:v",
+      "1M",
+      videoPath,
+    ],
+    { stdio: ["ignore", logFd, logFd] },
+  );
+  ffmpegProc.on("error", (err) => {
+    console.warn("Failed to start ffmpeg video recording:", err);
+  });
+}
+
+function stopVideoRecording() {
+  return new Promise((resolve) => {
+    if (!ffmpegProc || ffmpegProc.killed) {
+      resolve();
+      return;
+    }
+    const proc = ffmpegProc;
+    ffmpegProc = undefined;
+    const timer = setTimeout(() => {
+      try {
+        proc.kill("SIGKILL");
+      } catch {
+        // ignore
+      }
+      resolve();
+    }, 8000);
+    proc.once("exit", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+    try {
+      proc.kill("SIGINT");
+    } catch {
+      clearTimeout(timer);
+      resolve();
+    }
+  });
+}
 
 function waitForPort(host, port, timeoutMs = 15000) {
   return new Promise((resolve, reject) => {
@@ -66,7 +130,20 @@ export const config = {
   reporters: ["spec"],
   mochaOpts: {
     ui: "bdd",
-    timeout: 60000,
+    timeout: 180000,
+  },
+
+  before: async () => {
+    // Wait for the Tauri UI to render before starting video recording so the
+    // recording doesn't begin with a long black screen.
+    try {
+      const heading = await $("aside h1");
+      await heading.waitForDisplayed({ timeout: 45000 });
+    } catch {
+      // Proceed to record even if initial render timed out so failures are captured.
+    }
+    startVideoRecording();
+    await browser.pause(500);
   },
 
   beforeSession: async () => {
@@ -134,7 +211,13 @@ export const config = {
     }
   },
 
+  after: async () => {
+    await browser.pause(1000);
+    await stopVideoRecording();
+  },
+
   afterSession: async () => {
+    await stopVideoRecording();
     if (tauriDriver && !tauriDriver.killed) {
       tauriDriver.kill("SIGTERM");
     }
