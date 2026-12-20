@@ -89,6 +89,16 @@ export const config = {
   },
 
   afterTest: async (test, _context, { passed }) => {
+    if (!passed) {
+      try {
+        const source = await browser.getPageSource();
+        console.error(
+          `[E2E DEBUG] Page source on failure (${test.title}):\n${source.slice(0, 2000)}`,
+        );
+      } catch (err) {
+        console.warn("Failed to capture page source:", err);
+      }
+    }
     try {
       fs.mkdirSync(screenshotsDir, { recursive: true });
       const status = passed ? "pass" : "fail";

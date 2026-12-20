@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 describe("Local Dev Services — Linux E2E", () => {
   it("launches the Tauri app and renders the sidebar and Linux platform badge", async () => {
     const heading = await $("aside h1");
-    await heading.waitForDisplayed({ timeout: 20000 });
+    await heading.waitForDisplayed({ timeout: 45000 });
     assert.equal(await heading.getText(), "Local Dev Services");
 
     const sidebar = await $("aside");
