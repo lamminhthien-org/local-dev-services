@@ -4,10 +4,23 @@ describe("Local Dev Services — Linux E2E", () => {
   it("launches the Tauri app and renders the sidebar and Linux platform badge", async () => {
     const heading = await $("aside h1");
     await heading.waitForDisplayed({ timeout: 45000 });
-    assert.equal(await heading.getText(), "Local Dev Services");
+    await browser.waitUntil(
+      async () => {
+        const text =
+          (await heading.getText()) ||
+          String((await heading.getProperty("textContent")) ?? "");
+        return text.trim() === "Local Dev Services";
+      },
+      {
+        timeout: 10000,
+        timeoutMsg: "Expected sidebar heading to render 'Local Dev Services'",
+      },
+    );
 
     const sidebar = await $("aside");
-    const sidebarText = await sidebar.getText();
+    const sidebarText =
+      (await sidebar.getText()) ||
+      String((await sidebar.getProperty("textContent")) ?? "");
     assert.match(
       sidebarText,
       /Linux/i,

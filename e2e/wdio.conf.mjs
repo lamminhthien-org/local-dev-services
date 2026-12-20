@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -109,7 +109,26 @@ export const config = {
         screenshotsDir,
         `${Date.now()}-${status}-${safeTitle}.png`,
       );
-      await browser.saveScreenshot(filePath);
+      if (process.platform === "linux" && process.env.DISPLAY) {
+        execFileSync(
+          "ffmpeg",
+          [
+            "-y",
+            "-f",
+            "x11grab",
+            "-video_size",
+            "1280x720",
+            "-i",
+            process.env.DISPLAY,
+            "-frames:v",
+            "1",
+            filePath,
+          ],
+          { stdio: "ignore", timeout: 10000 },
+        );
+      } else {
+        await browser.saveScreenshot(filePath);
+      }
     } catch (err) {
       console.warn("Failed to capture screenshot:", err);
     }
