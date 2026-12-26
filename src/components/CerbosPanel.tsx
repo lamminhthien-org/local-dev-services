@@ -1,3 +1,12 @@
+/**
+ * @fileoverview Dedicated control panel for the Cerbos policy engine.
+ *
+ * Cerbos is managed separately from generic Homebrew/Scoop services because:
+ * 1. Installing it requires trusting a third-party tap/bucket (`cerbos/tap`).
+ * 2. Starting it requires selecting a local policy directory (via native Tauri
+ *    folder picker with a manual path fallback modal) and acknowledging that
+ *    Cerbos listens on `:3592` (HTTP) and `:3593` (gRPC) across `0.0.0.0`.
+ */
 import React, { useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
@@ -12,6 +21,7 @@ import {
 import type { CerbosStatus, OsPlatform } from "../types/models";
 import { ConfirmDialog } from "./ConfirmDialog";
 
+/** Props accepted by {@link CerbosPanel}. */
 export interface CerbosPanelProps {
   os: OsPlatform;
   packageManagerName: string;
@@ -98,10 +108,8 @@ export const CerbosPanel: React.FC<CerbosPanelProps> = ({
         return;
       }
 
-      // If null (cancelled or running in plain browser without native dialog), offer manual path entry
-      if (selected === null || selected === undefined) {
-        setManualPathModalOpen(true);
-      }
+      // If cancelled or running in plain browser without native dialog, offer manual path entry
+      setManualPathModalOpen(true);
     } catch {
       setManualPathModalOpen(true);
     }

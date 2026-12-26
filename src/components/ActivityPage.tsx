@@ -1,14 +1,28 @@
+/**
+ * @fileoverview Activity log viewer displaying CLI output and status badges
+ * from the most recent package-manager or service operation.
+ */
 import React from "react";
 import { CheckCircle2, Clock, Terminal, Trash2, XCircle } from "lucide-react";
 
+/** Props accepted by {@link ActivityPage}. */
 export interface ActivityPageProps {
+  /** Monospace stdout/stderr or summary output recorded from the last action. */
   output: string;
+  /** Formatted local timestamp (`HH:MM:SS`) of the last recorded action. */
   lastUpdatedAt: string | null;
+  /** Execution state indicator rendered as a colored pill badge. */
   lastStatus: "idle" | "running" | "success" | "error";
+  /** Human-readable label describing the latest action (e.g. `"Start redis"`). */
   lastActionLabel: string | null;
+  /** Callback invoked when the user clicks "Clear Output". */
   onClear: () => void;
 }
 
+/**
+ * Renders the Activity tab with a dark terminal-style output panel and a
+ * status badge reflecting idle, running, success, or error states.
+ */
 export const ActivityPage: React.FC<ActivityPageProps> = ({
   output,
   lastUpdatedAt,

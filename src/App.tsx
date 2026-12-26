@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Root application shell for Local Dev Services.
+ *
+ * Coordinates all Tauri IPC calls via `api`, holds the latest `AppSnapshot`,
+ * manages navigation between the Services / Catalog / Activity views, tracks
+ * in-flight activity logs, and controls the Service Details and Logs modals.
+ */
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { api } from "./api/tauri";
@@ -136,35 +143,37 @@ export default function App() {
     [recordActivity],
   );
 
-  const handleInstallManager = useCallback(async () => {
-    const managerName = snapshot?.packageManagerName ?? "Package Manager";
-    const label = `Install ${managerName}`;
-    setBusy(true);
-    setActivityLabel(label);
-    setActivityStatus("running");
-    try {
-      const res = await api.installPackageManager();
-      if (res.error) {
-        setErrorMessage(res.error);
-      } else {
-        setErrorMessage(null);
+  const handleInstallManager = useCallback(
+    async (managerName: string) => {
+      const label = `Install ${managerName}`;
+      setBusy(true);
+      setActivityLabel(label);
+      setActivityStatus("running");
+      try {
+        const res = await api.installPackageManager();
+        if (res.error) {
+          setErrorMessage(res.error);
+        } else {
+          setErrorMessage(null);
+        }
+        recordActivity(
+          label,
+          res.output || res.error || `Launched ${managerName} installer.`,
+          Boolean(res.error),
+        );
+      } catch (err) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : `Failed to launch ${managerName} installer.`;
+        setErrorMessage(msg);
+        recordActivity(label, msg, true);
+      } finally {
+        setBusy(false);
       }
-      recordActivity(
-        label,
-        res.output || res.error || `Launched ${managerName} installer.`,
-        Boolean(res.error),
-      );
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : `Failed to launch ${managerName} installer.`;
-      setErrorMessage(msg);
-      recordActivity(label, msg, true);
-    } finally {
-      setBusy(false);
-    }
-  }, [snapshot?.packageManagerName, recordActivity]);
+    },
+    [recordActivity],
+  );
 
   const handleServiceAction = useCallback(
     async (serviceName: string, action: ServiceAction) => {
@@ -219,8 +228,7 @@ export default function App() {
   }, [runAction]);
 
   const handleRemoteSearch = useCallback(
-    async (query: string) => {
-      const managerName = snapshot?.packageManagerName ?? "Packages";
+    async (query: string, managerName: string) => {
       const label = `Search ${managerName}: ${query}`;
       setSearching(true);
       setActivityLabel(label);
@@ -250,7 +258,7 @@ export default function App() {
         setSearching(false);
       }
     },
-    [snapshot?.packageManagerName, recordActivity],
+    [recordActivity],
   );
 
   const handleInspectDetails = useCallback(async (service: ManagedService) => {
@@ -388,7 +396,7 @@ export default function App() {
               packageManagerName={snapshot.packageManagerName}
               busy={busy}
               onRefresh={handleRefresh}
-              onInstall={handleInstallManager}
+              onInstall={() => handleInstallManager(snapshot.packageManagerName)}
             />
           )}
 
@@ -419,7 +427,9 @@ export default function App() {
               searching={searching}
               remoteQuery={remoteQuery}
               remoteResults={remoteResults}
-              onRemoteSearch={handleRemoteSearch}
+              onRemoteSearch={(q) =>
+                handleRemoteSearch(q, snapshot.packageManagerName)
+              }
               onClearRemoteSearch={() => {
                 setRemoteQuery(null);
                 setRemoteResults([]);

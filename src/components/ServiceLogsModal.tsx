@@ -1,7 +1,15 @@
+/**
+ * @fileoverview Modal viewer for service stdout and stderr log files.
+ *
+ * Displays up to the trailing 128 KiB of each log file (with a truncation badge
+ * when capped), a privacy notice reminding users not to share raw logs, and a
+ * Refresh button to re-read logs on demand.
+ */
 import React, { useEffect } from "react";
 import { AlertTriangle, FileText, RefreshCw, X } from "lucide-react";
 import type { ServiceLogs } from "../types/models";
 
+/** Props accepted by {@link ServiceLogsModal}. */
 export interface ServiceLogsModalProps {
   open: boolean;
   loading: boolean;

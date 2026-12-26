@@ -1,9 +1,15 @@
+//! OS-specific [`PlatformBackend`] implementations:
+//! - [`macos`]: Homebrew + `launchd` user LaunchAgents for Cerbos.
+//! - [`linux`]: Homebrew + `systemd --user` units for Cerbos.
+//! - [`windows`]: Scoop + Windows Scheduled Tasks for Cerbos.
+
 pub mod linux;
 pub mod macos;
 pub mod windows;
 
 use crate::core::backend::PlatformBackend;
 
+/// Instantiates the [`PlatformBackend`] matching the compile-time target OS.
 pub fn current_backend() -> Box<dyn PlatformBackend> {
     #[cfg(target_os = "macos")]
     {

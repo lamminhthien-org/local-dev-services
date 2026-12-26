@@ -1,3 +1,9 @@
+//! Local Dev Services — Tauri v2 backend crate.
+//!
+//! Wires the platform-specific [`core::backend::PlatformBackend`], manages shared
+//! [`commands::AppState`] (including the session-scoped Temporal dev server), registers
+//! all Tauri IPC command handlers, and guarantees Temporal cleanup on application exit.
+
 use std::sync::Arc;
 use tauri::RunEvent;
 
@@ -8,6 +14,10 @@ pub mod platforms;
 
 use commands::AppState;
 
+/// Initializes and runs the Tauri desktop application event loop.
+///
+/// Automatically selects the host OS backend (`MacOsBackend`, `LinuxBackend`, or
+/// `WindowsBackend`) and stops any app-managed Temporal dev server on [`RunEvent::Exit`].
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app_state = Arc::new(AppState::new(platforms::current_backend()));

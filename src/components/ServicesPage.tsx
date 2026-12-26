@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Primary dashboard view listing user-scoped runtime panels
+ * (Cerbos & Temporal) and all managed Homebrew/Scoop background services.
+ */
 import React from "react";
 import { PackageOpen, RefreshCw, Server, UserCheck } from "lucide-react";
 import type {
@@ -9,6 +13,7 @@ import { CerbosPanel } from "./CerbosPanel";
 import { TemporalPanel } from "./TemporalPanel";
 import { ServiceCard } from "./ServiceCard";
 
+/** Props accepted by {@link ServicesPage}. */
 export interface ServicesPageProps {
   snapshot: AppSnapshot;
   busy: boolean;

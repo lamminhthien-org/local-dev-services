@@ -1,3 +1,10 @@
+//! Tauri IPC command handlers and shared [`AppState`] orchestration layer.
+//!
+//! Every `#[tauri::command]` offloads blocking subprocess/filesystem work onto
+//! `tauri::async_runtime::spawn_blocking` so the WebView UI thread stays responsive.
+//! All user inputs are validated against [`crate::core::validation`] before reaching
+//! any OS backend.
+
 use std::sync::{Arc, Mutex};
 use tauri::State;
 
@@ -20,6 +27,10 @@ struct CachedContext {
     search_results: Vec<CatalogItem>,
 }
 
+/// Shared application state managed by Tauri and injected into every IPC command.
+///
+/// Holds the active [`PlatformBackend`], the session-scoped [`TemporalController`],
+/// and a mutex-protected cache of the last refresh snapshot and search results.
 pub struct AppState {
     pub backend: Box<dyn PlatformBackend>,
     pub temporal: Arc<TemporalController>,
@@ -27,6 +38,7 @@ pub struct AppState {
 }
 
 impl AppState {
+    /// Creates a new [`AppState`] wrapping the given platform backend.
     pub fn new(backend: Box<dyn PlatformBackend>) -> Self {
         Self {
             backend,
@@ -35,6 +47,8 @@ impl AppState {
         }
     }
 
+    /// Queries the platform backend and Temporal controller, updates the internal cache,
+    /// and returns a complete [`AppSnapshot`] for the frontend.
     pub fn build_snapshot(&self) -> AppSnapshot {
         let os = self.backend.os();
         let refresh = self.backend.refresh();
@@ -550,4 +564,183 @@ pub async fn read_service_logs(
     })
     .await
     .map_err(|e| format!("Task join error: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::core::backend::PlatformRefresh;
+    use crate::models::{CatalogCategory, OsPlatform};
+
+    struct StubBackend {
+        os: OsPlatform,
+        manager_path: Option<String>,
+        prefix: Option<String>,
+        services: Vec<ManagedService>,
+        action_result: Result<String, String>,
+        install_result: Result<String, String>,
+        search_result: Result<Vec<CatalogItem>, String>,
+        cerbos_result: Result<String, String>,
+    }
+
+    impl StubBackend {
+        fn healthy() -> Self {
+            Self {
+                os: OsPlatform::Macos,
+                manager_path: Some("/opt/homebrew/bin/brew".into()),
+                prefix: Some("/opt/homebrew".into()),
+                services: vec![ManagedService {
+                    id: "redis".into(),
+                    name: "redis".into(),
+                    status: "started".into(),
+                    running: Some(true),
+                    registered: Some(true),
+                    pid: Some(100),
+                    user: Some("dev".into()),
+                    log_path: None,
+                    error_log_path: None,
+                }],
+                action_result: Ok("Action OK.".into()),
+                install_result: Ok("Installed OK.".into()),
+                search_result: Ok(vec![CatalogItem {
+                    id: "kafka".into(),
+                    name: "Kafka".into(),
+                    description: "Streaming".into(),
+                    formula: "kafka".into(),
+                    note: None,
+                    category: CatalogCategory::Services,
+                    kind: PackageKind::Formula,
+                }]),
+                cerbos_result: Ok("Cerbos OK.".into()),
+            }
+        }
+    }
+
+    impl PlatformBackend for StubBackend {
+        fn os(&self) -> OsPlatform {
+            self.os
+        }
+        fn refresh(&self) -> PlatformRefresh {
+            PlatformRefresh {
+                manager_path: self.manager_path.clone(),
+                prefix: self.prefix.clone(),
+                services: self.services.clone(),
+                cerbos_status: None,
+                message: "Refreshed.".into(),
+                error: None,
+            }
+        }
+        fn install_package_manager(&self) -> Result<String, String> {
+            Ok("Installer opened.".into())
+        }
+        fn perform_service_action(
+            &self,
+            _manager_path: &str,
+            _service: &ManagedService,
+            _action: ServiceAction,
+        ) -> Result<String, String> {
+            self.action_result.clone()
+        }
+        fn install_package(&self, _manager_path: &str, _formula: &str) -> Result<String, String> {
+            self.install_result.clone()
+        }
+        fn search_packages(
+            &self,
+            _manager_path: &str,
+            _query: &str,
+        ) -> Result<Vec<CatalogItem>, String> {
+            self.search_result.clone()
+        }
+        fn install_cerbos(&self, _manager_path: &str, _confirmed: bool) -> Result<String, String> {
+            self.cerbos_result.clone()
+        }
+        fn start_cerbos(
+            &self,
+            _prefix: &str,
+            _policy_directory: &str,
+            _confirmed: bool,
+        ) -> Result<String, String> {
+            self.cerbos_result.clone()
+        }
+        fn stop_cerbos(&self) -> Result<String, String> {
+            self.cerbos_result.clone()
+        }
+    }
+
+    #[test]
+    fn app_state_validates_and_dispatches_service_actions() {
+        let state = AppState::new(Box::new(StubBackend::healthy()));
+        let snap = state.build_snapshot();
+        assert_eq!(snap.services.len(), 1);
+
+        // Invalid name
+        let bad = state.handle_perform_service_action("../etc", ServiceAction::Start);
+        assert!(bad.error.is_some());
+
+        // Not in cached list
+        let missing = state.handle_perform_service_action("mysql", ServiceAction::Start);
+        assert!(missing.error.unwrap().contains("no longer in the current list"));
+
+        // Valid cached service
+        let ok = state.handle_perform_service_action("redis", ServiceAction::Stop);
+        assert!(ok.error.is_none());
+        assert!(ok.output.contains("Action OK."));
+    }
+
+    #[test]
+    fn app_state_validates_install_search_cerbos_and_temporal() {
+        let state = AppState::new(Box::new(StubBackend::healthy()));
+        state.build_snapshot();
+
+        // Unknown package rejected
+        assert!(state.handle_install_package("unknown-pkg").error.is_some());
+
+        // Cerbos rejected from generic install_package
+        assert!(state.handle_install_package("cerbos/tap/cerbos").error.is_some());
+
+        // Catalog formula succeeds
+        let installed = state.handle_install_package("redis");
+        assert!(installed.error.is_none());
+
+        // Search validation (<2 chars, unsafe chars, valid search)
+        let short = state.handle_search_packages("a");
+        assert!(short.error.is_none());
+        assert!(short.results.is_empty());
+
+        let unsafe_q = state.handle_search_packages("bad/query");
+        assert!(unsafe_q.error.is_some());
+
+        let found = state.handle_search_packages("kafka");
+        assert!(found.error.is_none());
+        assert_eq!(found.results.len(), 1);
+
+        // Search result becomes installable
+        assert!(state.handle_install_package("kafka").error.is_none());
+
+        // Cerbos consent gates
+        assert!(state.handle_install_cerbos(false).error.is_some());
+        assert!(state.handle_install_cerbos(true).error.is_none());
+        assert!(state.handle_start_cerbos("/tmp", false).error.is_some());
+        assert!(state.handle_start_cerbos("/tmp", true).error.is_none());
+        assert!(state.handle_stop_cerbos().error.is_none());
+
+        // Temporal stop when not running
+        assert!(state.handle_stop_temporal().error.is_some());
+    }
+
+    #[test]
+    fn app_state_handles_missing_manager_and_prefix() {
+        let mut backend = StubBackend::healthy();
+        backend.manager_path = None;
+        backend.prefix = None;
+        let state = AppState::new(Box::new(backend));
+        state.build_snapshot();
+
+        assert!(state.handle_perform_service_action("redis", ServiceAction::Start).error.is_some());
+        assert!(state.handle_install_package("redis").error.is_some());
+        assert!(state.handle_search_packages("redis").error.is_some());
+        assert!(state.handle_install_cerbos(true).error.is_some());
+        assert!(state.handle_start_cerbos("/tmp", true).error.is_some());
+        assert!(state.handle_start_temporal().error.is_some());
+    }
 }

@@ -1,7 +1,15 @@
+/**
+ * @fileoverview Onboarding banner shown when Homebrew (macOS/Linux) or Scoop
+ * (Windows) is not detected in the current user environment.
+ *
+ * Provides OS-specific installation instructions and buttons to either launch
+ * the interactive terminal installer or re-check detection via Refresh.
+ */
 import React from "react";
 import { Download, RefreshCw, Terminal } from "lucide-react";
 import type { OsPlatform } from "../types/models";
 
+/** Props accepted by {@link MissingManagerBanner}. */
 export interface MissingManagerBannerProps {
   os: OsPlatform;
   packageManagerName: string;

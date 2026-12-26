@@ -43,9 +43,9 @@ jobs:
       - name: Install Frontend Dependencies
         run: npm ci
 
-      - name: Run Frontend Typecheck, Unit Tests & Production Build
+      - name: Run Frontend Typecheck, Unit Tests (100% Coverage) & Production Build
         run: |
-          npm run test
+          npm run test:coverage
           npm run build
 
       - name: Run Cross-Platform Rust Unit Tests & Build Check

@@ -1,3 +1,9 @@
+//! Core abstraction traits for subprocess execution ([`CommandRunner`]) and
+//! OS-specific service management ([`PlatformBackend`]).
+//!
+//! All subprocesses run non-interactively with strict timeouts (30s default, 300s for installs)
+//! and redacted failure messages so sensitive environment/output data is never leaked to the UI.
+
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::thread;
@@ -180,4 +186,65 @@ pub trait PlatformBackend: Send + Sync {
 
     /// Stop and unregister the app-owned Cerbos login service if ownership receipt matches.
     fn stop_cerbos(&self) -> Result<String, String>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_output_success_and_redacted_failure_messages() {
+        let ok = CommandOutput {
+            stdout: "secret-token".into(),
+            stderr: String::new(),
+            exit_code: Some(0),
+            launch_error: false,
+        };
+        assert!(ok.succeeded());
+
+        let launch_err = CommandOutput {
+            stdout: "SUPER_SECRET_VALUE".into(),
+            stderr: "SUPER_SECRET_VALUE".into(),
+            exit_code: None,
+            launch_error: true,
+        };
+        assert!(!launch_err.succeeded());
+        let msg = launch_err.failure_message("Action failed");
+        assert!(msg.contains("could not be launched"));
+        assert!(!msg.contains("SUPER_SECRET_VALUE"));
+
+        let timed_out = CommandOutput {
+            stdout: String::new(),
+            stderr: String::new(),
+            exit_code: None,
+            launch_error: false,
+        };
+        assert!(timed_out.failure_message("Slow cmd").contains("timed out"));
+
+        let nonzero = CommandOutput {
+            stdout: "password=123".into(),
+            stderr: "token=abc".into(),
+            exit_code: Some(42),
+            launch_error: false,
+        };
+        let msg = nonzero.failure_message("Failed");
+        assert!(msg.contains("Exit code: 42"));
+        assert!(!msg.contains("password"));
+        assert!(!msg.contains("token"));
+    }
+
+    #[test]
+    fn timeout_for_args_uses_extended_timeout_for_installs() {
+        assert_eq!(timeout_for_args(&["install", "redis"]), INSTALL_COMMAND_TIMEOUT);
+        assert_eq!(timeout_for_args(&["services", "list"]), DEFAULT_COMMAND_TIMEOUT);
+        assert_eq!(timeout_for_args(&[]), DEFAULT_COMMAND_TIMEOUT);
+    }
+
+    #[test]
+    fn system_command_runner_handles_missing_binary() {
+        let runner = SystemCommandRunner;
+        let out = runner.run("/nonexistent/binary/local-dev-services-test", &[]);
+        assert!(out.launch_error);
+        assert!(!out.succeeded());
+    }
 }

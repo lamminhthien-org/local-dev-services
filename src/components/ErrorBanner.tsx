@@ -1,8 +1,15 @@
+/**
+ * @fileoverview Dismissible error alert banner displayed at the top of the main
+ * content area when a snapshot refresh or backend command returns an error.
+ */
 import React from "react";
 import { AlertCircle, X } from "lucide-react";
 
+/** Props accepted by {@link ErrorBanner}. */
 export interface ErrorBannerProps {
+  /** Error message to render; passing `null` or empty string hides the banner. */
   message: string | null;
+  /** Callback invoked when the user clicks the dismiss button. */
   onDismiss: () => void;
 }
 

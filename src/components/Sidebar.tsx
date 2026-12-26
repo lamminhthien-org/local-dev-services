@@ -1,3 +1,7 @@
+/**
+ * @fileoverview Left navigation sidebar showing brand/OS badge, tab buttons
+ * (Services, Catalog, Activity) with live counts, and a package manager status card.
+ */
 import React from "react";
 import {
   Activity,
@@ -10,8 +14,10 @@ import {
 } from "lucide-react";
 import type { OsPlatform } from "../types/models";
 
+/** Top-level navigation tabs supported by the application shell. */
 export type NavTab = "services" | "catalog" | "activity";
 
+/** Props accepted by {@link Sidebar}. */
 export interface SidebarProps {
   activeTab: NavTab;
   onSelectTab: (tab: NavTab) => void;

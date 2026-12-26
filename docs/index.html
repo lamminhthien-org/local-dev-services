@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Local Dev Services — Architecture &amp; Code Documentation</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #b45309;
+      --accent-soft: #fef3c7;
+      --code-bg: #0f172a;
+      --code-text: #e2e8f0;
+      --ok: #047857;
+      --ok-bg: #ecfdf5;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-alt: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.15);
+      --code-bg: #020617;
+      --code-text: #e2e8f0;
+      --ok: #34d399;
+      --ok-bg: rgba(16, 185, 129, 0.15);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      min-height: 100vh;
+    }
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 24px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 24px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .brand-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #d97706, #78350f);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .brand h1 { font-size: 15px; margin: 0; line-height: 1.2; }
+    .brand span { font-size: 11px; color: var(--muted); }
+    nav a {
+      display: block;
+      padding: 8px 10px;
+      margin: 2px 0;
+      border-radius: 8px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background 0.15s, color 0.15s;
+    }
+    nav a:hover { background: var(--surface-alt); color: var(--text); }
+    .theme-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    main {
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 40px 44px 80px;
+    }
+    .hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 32px;
+      margin-bottom: 32px;
+    }
+    .hero h2 { margin: 0 0 8px; font-size: 28px; letter-spacing: -0.02em; }
+    .hero p { margin: 0 0 18px; color: var(--muted); font-size: 15px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok); }
+    section {
+      margin-bottom: 42px;
+      scroll-margin-top: 24px;
+    }
+    h3 {
+      font-size: 20px;
+      margin: 0 0 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    h4 { font-size: 15px; margin: 18px 0 8px; }
+    p { margin: 0 0 12px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 600;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    tr:last-child td { border-bottom: none; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      background: var(--surface-alt);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    pre {
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 16px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    pre code { background: none; padding: 0; color: inherit; }
+    .shots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+    }
+    .shots figure {
+      margin: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .shots img { width: 100%; display: block; }
+    .shots figcaption {
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+      main { padding: 24px 18px 60px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div>
+        <div class="brand">
+          <div class="brand-icon">LD</div>
+          <div>
+            <h1>Local Dev Services</h1>
+            <span>Architecture &amp; Code Docs</span>
+          </div>
+        </div>
+        <nav>
+          <a href="#overview">1. Overview &amp; Stack</a>
+          <a href="#system-diagram">2. System Architecture</a>
+          <a href="#ipc-flow">3. IPC Request Flow</a>
+          <a href="#frontend">4. Frontend Modules</a>
+          <a href="#backend">5. Rust Backend Modules</a>
+          <a href="#ipc-contract">6. IPC Command Contract</a>
+          <a href="#security">7. Security &amp; Isolation</a>
+          <a href="#testing">8. Testing &amp; 100% Coverage</a>
+          <a href="#screenshots">9. UI Screenshots</a>
+        </nav>
+      </div>
+      <div>
+        <button class="theme-btn" id="themeToggle" type="button">Toggle Dark / Light</button>
+      </div>
+    </aside>
+
+    <main>
+      <div class="hero" id="overview">
+        <h2>Local Dev Services — Architecture Guide</h2>
+        <p>
+          Cross-platform desktop dashboard for managing user-scoped local development services
+          (PostgreSQL, Redis, MySQL, RabbitMQ, Cerbos, Temporal, and more) via Homebrew on macOS/Linux
+          and Scoop on Windows.
+        </p>
+        <div class="badges">
+          <span class="badge">Tauri v2</span>
+          <span class="badge">React 19 + TypeScript</span>
+          <span class="badge">Tailwind CSS v4</span>
+          <span class="badge">Rust Backend</span>
+          <span class="badge ok">Frontend Coverage: 100%</span>
+          <span class="badge ok">65 Rust Unit Tests</span>
+        </div>
+      </div>
+
+      <section id="system-diagram">
+        <h3>2. System Architecture</h3>
+        <div class="card">
+          <div class="mermaid">
+flowchart LR
+  subgraph FE["Frontend (React 19 + TypeScript)"]
+    MAIN["src/main.tsx\nMount + ContextMenu Guard"]
+    APP["src/App.tsx\nSnapshot State & Modals"]
+    VIEWS["ServicesPage / CatalogPage / ActivityPage"]
+    PANELS["CerbosPanel / TemporalPanel / ServiceCard"]
+    RPC["src/api/tauri.ts\nTyped invoke() Client"]
+    MAIN --> APP --> VIEWS --> PANELS
+    APP --> RPC
+  end
+
+  subgraph IPC["Tauri v2 IPC"]
+    CMD["commands.rs\n12 #[tauri::command] handlers\n(spawn_blocking)"]
+  end
+
+  subgraph BE["Rust Backend (src-tauri/src)"]
+    STATE["AppState\nCache + Backend + TemporalController"]
+    CORE["core/*\nvalidation · catalog · brew_common\ninspector · log_reader · temporal"]
+    PLAT["platforms/*\nmacos.rs · linux.rs · windows.rs"]
+    RUN["CommandRunner\n30s/300s timeout · Redacted errors"]
+    STATE --> CORE
+    STATE --> PLAT --> RUN
+  end
+
+  RPC -->|JSON camelCase| CMD --> STATE
+          </div>
+        </div>
+      </section>
+
+      <section id="ipc-flow">
+        <h3>3. Service Action &amp; Confirmation Flow</h3>
+        <div class="card">
+          <div class="mermaid">
+sequenceDiagram
+  actor User
+  participant Card as ServiceCard / ConfirmDialog
+  participant App as App.tsx
+  participant API as api/tauri.ts
+  participant Cmd as commands.rs (AppState)
+  participant OS as PlatformBackend
+
+  User->>Card: Click Start / Restart / Uninstall
+  Card->>User: Show tailored ConfirmDialog
+  User->>Card: Confirm
+  Card->>App: onServiceAction(id, action)
+  App->>API: performServiceAction(id, action)
+  API->>Cmd: invoke("perform_service_action")
+  Cmd->>Cmd: safe_name(id) + lookup cached service
+  Cmd->>OS: perform_service_action(manager_path, service, action)
+  OS-->>Cmd: Ok(message) / Err(redacted)
+  Cmd->>Cmd: build_snapshot()
+  Cmd-->>App: ActionResponse { snapshot, output, error }
+  App-->>User: Update Services list & Activity log
+          </div>
+        </div>
+      </section>
+
+      <section id="frontend">
+        <h3>4. Frontend Architecture (<code>src/</code>)</h3>
+        <p>
+          The React frontend is stateless with respect to OS internals: every mutation returns an
+          updated <code>AppSnapshot</code> from Rust, keeping the UI strictly synchronized with the
+          host package manager.
+        </p>
+        <table>
+          <thead>
+            <tr><th>File</th><th>Purpose &amp; Usage</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>src/main.tsx</code></td><td>Mounts <code>#root</code> and registers <code>registerContextMenuGuard()</code> to block the native WebView "Reload" context menu outside text inputs.</td></tr>
+            <tr><td><code>src/App.tsx</code></td><td>Root shell managing <code>AppSnapshot</code>, tab navigation (<code>services</code>, <code>catalog</code>, <code>activity</code>), activity output, and Details/Logs modals.</td></tr>
+            <tr><td><code>src/api/tauri.ts</code></td><td>Typed IPC wrapper over <code>@tauri-apps/api/core</code> exposing all 12 backend commands.</td></tr>
+            <tr><td><code>src/types/models.ts</code></td><td>TypeScript domain interfaces mirroring <code>src-tauri/src/models.rs</code> (<code>camelCase</code>).</td></tr>
+            <tr><td><code>src/components/Sidebar.tsx</code></td><td>Navigation sidebar displaying OS/package manager badge, active service ratios, and manager detection card.</td></tr>
+            <tr><td><code>src/components/ServicesPage.tsx</code></td><td>Main view composing <code>CerbosPanel</code>, <code>TemporalPanel</code>, and <code>ServiceCard</code> entries.</td></tr>
+            <tr><td><code>src/components/ServiceCard.tsx</code></td><td>Displays status/registration/PID badges, lifecycle actions, login-start toggle, and per-action confirmation dialogs.</td></tr>
+            <tr><td><code>src/components/CerbosPanel.tsx</code></td><td>Manages Cerbos third-party trust install, native directory picker (+ manual path fallback), and <code>0.0.0.0</code> exposure confirmation.</td></tr>
+            <tr><td><code>src/components/TemporalPanel.tsx</code></td><td>Controls the loopback-only (<code>127.0.0.1:7233</code> / <code>:8233</code>) session-scoped Temporal dev server.</td></tr>
+            <tr><td><code>src/components/CatalogPage.tsx</code></td><td>Curated catalog with category filter tabs, instant local filtering, and remote Homebrew/Scoop search.</td></tr>
+            <tr><td><code>src/components/ActivityPage.tsx</code></td><td>Terminal-style CLI output viewer with <code>Idle</code>, <code>Running</code>, <code>Completed</code>, and <code>Error</code> badges.</td></tr>
+            <tr><td><code>src/components/ConfirmDialog.tsx</code></td><td>Accessible confirmation modal supporting Escape/backdrop dismissal and busy locking.</td></tr>
+            <tr><td><code>src/components/ServiceDetailModal.tsx</code></td><td>Best-effort config paths, ports, listening sockets, and CLI hints (secrets are never read).</td></tr>
+            <tr><td><code>src/components/ServiceLogsModal.tsx</code></td><td>Trailing 128 KiB stdout/stderr viewer with truncation badge and on-demand Refresh.</td></tr>
+            <tr><td><code>src/components/MissingManagerBanner.tsx</code></td><td>OS-specific installer prompt when Homebrew or Scoop is missing.</td></tr>
+            <tr><td><code>src/components/ErrorBanner.tsx</code></td><td>Dismissible alert banner for IPC or refresh failures.</td></tr>
+          </tbody>
+        </table>
+
+        <h4>Typed IPC Usage Example</h4>
+        <pre><code>import { api } from "./api/tauri";
+
+// Fetch current services, Cerbos, and Temporal snapshot
+const snapshot = await api.refresh();
+
+// Execute a lifecycle action on a cached service
+const result = await api.performServiceAction("postgresql@16", "start");</code></pre>
+      </section>
+
+      <section id="backend">
+        <h3>5. Rust Backend Architecture (<code>src-tauri/src/</code>)</h3>
+        <p>
+          All OS-specific logic is isolated behind the <code>PlatformBackend</code> trait while
+          subprocess invocation is abstracted behind <code>CommandRunner</code>, enabling fast,
+          deterministic cross-platform unit tests on any host OS.
+        </p>
+        <table>
+          <thead>
+            <tr><th>Module</th><th>Responsibility</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>lib.rs</code></td><td>Initializes Tauri plugins, constructs <code>AppState</code>, registers 12 IPC commands, and stops Temporal on <code>RunEvent::Exit</code>.</td></tr>
+            <tr><td><code>commands.rs</code></td><td><code>AppState</code> cache, input validation, and async <code>spawn_blocking</code> Tauri command handlers.</td></tr>
+            <tr><td><code>models.rs</code></td><td><code>serde</code> <code>camelCase</code> DTOs shared across the IPC boundary.</td></tr>
+            <tr><td><code>core/backend.rs</code></td><td><code>CommandRunner</code> (30s/300s timeout, redacted errors) and <code>PlatformBackend</code> trait definitions.</td></tr>
+            <tr><td><code>core/brew_common.rs</code></td><td>Shared Homebrew binary discovery, JSON service parsing, and service lifecycle commands (macOS &amp; Linux).</td></tr>
+            <tr><td><code>core/catalog.rs</code></td><td>Curated cross-platform catalog of databases, brokers, runtimes, AI CLIs, and developer tools.</td></tr>
+            <tr><td><code>core/inspector.rs</code></td><td>Config path discovery, default ports, listening socket inspection, and credential CLI hints.</td></tr>
+            <tr><td><code>core/log_reader.rs</code></td><td>Safe trailing 128 KiB log file reader with path validation and deduplication.</td></tr>
+            <tr><td><code>core/temporal.rs</code></td><td>Loopback-only child process controller for <code>temporal server start-dev</code>.</td></tr>
+            <tr><td><code>core/validation.rs</code></td><td><code>safe_name</code>, <code>safe_query</code>, <code>parse_prefix</code>, <code>is_cerbos_name</code>, and symlink-safe <code>resolve_binary_in_prefix</code>.</td></tr>
+            <tr><td><code>platforms/macos.rs</code></td><td>macOS Homebrew + <code>launchd</code> LaunchAgent management for Cerbos.</td></tr>
+            <tr><td><code>platforms/linux.rs</code></td><td>Linux Homebrew + <code>systemd --user</code> unit management for Cerbos.</td></tr>
+            <tr><td><code>platforms/windows.rs</code></td><td>Windows Scoop + Windows Scheduled Task management for Cerbos.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="ipc-contract">
+        <h3>6. IPC Command Contract</h3>
+        <table>
+          <thead>
+            <tr><th>Command</th><th>Parameters</th><th>Returns</th><th>Validation / Safety</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>refresh_snapshot</code></td><td>—</td><td><code>AppSnapshot</code></td><td>Updates internal cache &amp; Temporal status</td></tr>
+            <tr><td><code>install_package_manager</code></td><td>—</td><td><code>InstallManagerResponse</code></td><td>Opens visible interactive terminal installer</td></tr>
+            <tr><td><code>perform_service_action</code></td><td><code>serviceName</code>, <code>action</code></td><td><code>ActionResponse</code></td><td><code>safe_name</code> + must exist in cached snapshot</td></tr>
+            <tr><td><code>install_package</code></td><td><code>formula</code></td><td><code>ActionResponse</code></td><td>Catalog/search allowlist; blocks Cerbos</td></tr>
+            <tr><td><code>search_packages</code></td><td><code>query</code></td><td><code>SearchResponse</code></td><td><code>safe_query</code> (2–80 chars, no slashes)</td></tr>
+            <tr><td><code>install_cerbos</code></td><td><code>confirmed</code></td><td><code>ActionResponse</code></td><td>Requires <code>confirmed === true</code></td></tr>
+            <tr><td><code>start_cerbos</code></td><td><code>policyDirectory</code>, <code>confirmed</code></td><td><code>ActionResponse</code></td><td>Requires consent + existing directory</td></tr>
+            <tr><td><code>stop_cerbos</code></td><td>—</td><td><code>ActionResponse</code></td><td>Verifies app ownership receipt before stopping</td></tr>
+            <tr><td><code>start_temporal</code></td><td>—</td><td><code>ActionResponse</code></td><td>Prefix-contained binary, <code>127.0.0.1</code> only</td></tr>
+            <tr><td><code>stop_temporal</code></td><td>—</td><td><code>ActionResponse</code></td><td>Stops only the app-owned child process</td></tr>
+            <tr><td><code>inspect_service</code></td><td><code>serviceName</code>, <code>pid</code></td><td><code>ServiceDetail</code></td><td>Never reads secrets or password files</td></tr>
+            <tr><td><code>read_service_logs</code></td><td><code>serviceName</code>, <code>logPath</code>, <code>errorLogPath</code></td><td><code>ServiceLogs</code></td><td>Capped at trailing 128 KiB per file</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="security">
+        <h3>7. Security &amp; Isolation Model</h3>
+        <div class="grid-2">
+          <div class="card">
+            <h4>User-Space Only</h4>
+            <p>Never escalates to root/Administrator or modifies system-wide daemons. Root-owned Homebrew services are excluded from management.</p>
+          </div>
+          <div class="card">
+            <h4>Prefix Symlink Containment</h4>
+            <p><code>resolve_binary_in_prefix</code> canonicalizes executables and rejects any symlink escaping the Homebrew/Scoop prefix.</p>
+          </div>
+          <div class="card">
+            <h4>Cerbos Ownership Receipts</h4>
+            <p>macOS plists, Linux systemd units, and Windows Scheduled Tasks store ownership receipts so pre-existing user services are never overwritten or stopped.</p>
+          </div>
+          <div class="card">
+            <h4>Redacted Subprocess Errors</h4>
+            <p><code>CommandOutput::failure_message</code> withholds raw stdout/stderr on failures so tokens or credentials in CLI output are never leaked to UI alerts.</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="testing">
+        <h3>8. Testing Strategy &amp; 100% Coverage</h3>
+        <div class="card">
+          <ul>
+            <li><strong>Frontend Unit Tests (Vitest + Testing Library + V8):</strong> Enforces <strong>100% Statements, 100% Branches, 100% Functions, 100% Lines</strong> across all files in <code>src/</code> via <code>npm run test:coverage</code>.</li>
+            <li><strong>Rust Backend Unit Tests (Cargo):</strong> 65 fast unit tests using mocked <code>CommandRunner</code> and temporary directories covering <code>AppState</code>, <code>backend</code>, <code>models</code>, <code>brew_common</code>, <code>catalog</code>, <code>inspector</code>, <code>log_reader</code>, <code>temporal</code>, <code>validation</code>, and all three OS backends (macOS, Linux, Windows).</li>
+            <li><strong>E2E Desktop Tests (WebDriverIO):</strong> Full Linux desktop integration suite in <code>e2e/</code> executed on CI.</li>
+          </ul>
+          <pre><code># Run frontend unit tests with 100% coverage enforcement
+npm run test:coverage
+
+# Run all Rust backend unit tests
+cargo test --manifest-path src-tauri/Cargo.toml</code></pre>
+        </div>
+      </section>
+
+      <section id="screenshots">
+        <h3>9. UI Screenshots</h3>
+        <div class="shots">
+          <figure>
+            <img src="./screenshots/screenshot-1.png" alt="Services Dashboard" loading="lazy" />
+            <figcaption>Services Dashboard &amp; Runtime Panels</figcaption>
+          </figure>
+          <figure>
+            <img src="./screenshots/screenshot-2.png" alt="Catalog View" loading="lazy" />
+            <figcaption>Curated Catalog &amp; Remote Search</figcaption>
+          </figure>
+          <figure>
+            <img src="./screenshots/screenshot-3.png" alt="Service Details &amp; Logs" loading="lazy" />
+            <figcaption>Service Inspection &amp; Logs</figcaption>
+          </figure>
+          <figure>
+            <img src="./screenshots/screenshot-4.png" alt="Activity Log" loading="lazy" />
+            <figcaption>Activity Output Viewer</figcaption>
+          </figure>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    const root = document.documentElement;
+    const toggle = document.getElementById("themeToggle");
+    const saved = localStorage.getItem("docs-theme");
+    if (saved) root.setAttribute("data-theme", saved);
+
+    function initMermaid() {
+      const dark = root.getAttribute("data-theme") === "dark";
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: dark ? "dark" : "default",
+        securityLevel: "loose",
+      });
+    }
+    initMermaid();
+
+    toggle.addEventListener("click", () => {
+      const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      localStorage.setItem("docs-theme", next);
+      location.reload();
+    });
+  </script>
+</body>
+</html>

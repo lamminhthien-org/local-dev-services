@@ -1,6 +1,14 @@
+/**
+ * @fileoverview Accessible modal confirmation dialog used before mutating
+ * service actions, third-party package installs, or destructive operations.
+ *
+ * Supports Escape-key dismissal (disabled while `busy` is true), backdrop click
+ * dismissal, optional target path display, and `default` / `warning` / `destructive` styling.
+ */
 import React, { useEffect } from "react";
 import { AlertTriangle, ShieldAlert, X } from "lucide-react";
 
+/** Props accepted by {@link ConfirmDialog}. */
 export interface ConfirmDialogProps {
   open: boolean;
   title: string;

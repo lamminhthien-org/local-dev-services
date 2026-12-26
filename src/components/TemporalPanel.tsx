@@ -1,8 +1,15 @@
+/**
+ * @fileoverview Dedicated control panel for the Temporal local dev server.
+ *
+ * Temporal runs as a loopback-only (`127.0.0.1:7233` gRPC / `127.0.0.1:8233` Web UI)
+ * child process owned by the Tauri backend and automatically terminated on app exit.
+ */
 import React from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Clock, Download, ExternalLink, Lock, Play, Square } from "lucide-react";
 import type { TemporalStatus } from "../types/models";
 
+/** Props accepted by {@link TemporalPanel}. */
 export interface TemporalPanelProps {
   managerDetected: boolean;
   temporalStatus: TemporalStatus;

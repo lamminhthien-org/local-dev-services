@@ -1,7 +1,14 @@
+/**
+ * @fileoverview Modal dialog displaying best-effort service diagnostics:
+ * candidate config paths, default ports, listening sockets, and CLI hints.
+ *
+ * Never reads or displays secrets/passwords from disk.
+ */
 import React, { useEffect } from "react";
 import { Info, ShieldAlert, X } from "lucide-react";
 import type { ServiceDetail } from "../types/models";
 
+/** Props accepted by {@link ServiceDetailModal}. */
 export interface ServiceDetailModalProps {
   open: boolean;
   loading: boolean;

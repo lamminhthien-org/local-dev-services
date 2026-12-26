@@ -1,3 +1,10 @@
+/**
+ * @fileoverview Curated package catalog and remote Homebrew/Scoop search view.
+ *
+ * Allows filtering suggested services/dev-tools by category or keyword,
+ * running remote package searches (2+ chars), installing formulae/casks,
+ * and gating Cerbos installation behind an explicit third-party trust dialog.
+ */
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
@@ -10,6 +17,7 @@ import {
 import type { AppSnapshot, CatalogCategory, CatalogItem } from "../types/models";
 import { ConfirmDialog } from "./ConfirmDialog";
 
+/** Props accepted by {@link CatalogPage}. */
 export interface CatalogPageProps {
   snapshot: AppSnapshot;
   busy: boolean;
@@ -74,7 +82,7 @@ export const CatalogPage: React.FC<CatalogPageProps> = ({
     };
     for (const item of snapshot.catalog) {
       const cat = item.category ?? "services";
-      counts[cat] = (counts[cat] ?? 0) + 1;
+      counts[cat] += 1;
     }
     return counts;
   }, [snapshot.catalog]);

@@ -1,3 +1,11 @@
+/**
+ * @fileoverview Card component representing a single Homebrew/Scoop managed service.
+ *
+ * Displays runtime/registration badges, PID/user metadata, lifecycle action buttons
+ * (`Run`, `Start`, `Stop`, `Restart`, `Uninstall`), login-start toggle, and triggers
+ * for the Service Details and Logs modals. All mutating actions except `Stop` are
+ * gated behind a tailored {@link ConfirmDialog}.
+ */
 import React, { useState } from "react";
 import {
   FileText,
@@ -12,6 +20,7 @@ import {
 import type { ManagedService, ServiceAction } from "../types/models";
 import { ConfirmDialog } from "./ConfirmDialog";
 
+/** Props accepted by {@link ServiceCard}. */
 export interface ServiceCardProps {
   service: ManagedService;
   packageManagerName: string;
