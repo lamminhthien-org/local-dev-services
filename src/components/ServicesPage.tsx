@@ -12,6 +12,7 @@ import { ServiceCard } from "./ServiceCard";
 export interface ServicesPageProps {
   snapshot: AppSnapshot;
   busy: boolean;
+  activeServiceAction?: { serviceId: string; action: ServiceAction } | null;
   onRefresh: () => void;
   onServiceAction: (
     serviceName: string,
@@ -32,6 +33,7 @@ export interface ServicesPageProps {
 export const ServicesPage: React.FC<ServicesPageProps> = ({
   snapshot,
   busy,
+  activeServiceAction = null,
   onRefresh,
   onServiceAction,
   onInstallCerbos,
@@ -148,6 +150,11 @@ export const ServicesPage: React.FC<ServicesPageProps> = ({
                 service={service}
                 packageManagerName={snapshot.packageManagerName}
                 busy={busy}
+                activeAction={
+                  activeServiceAction?.serviceId === service.id
+                    ? activeServiceAction.action
+                    : null
+                }
                 onAction={onServiceAction}
                 onInspectDetails={onInspectDetails}
                 onReadLogs={onReadLogs}

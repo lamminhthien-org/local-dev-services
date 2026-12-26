@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import {
   FileText,
   Info,
+  Loader2,
   Play,
   Power,
   RotateCw,
@@ -15,6 +16,7 @@ export interface ServiceCardProps {
   service: ManagedService;
   packageManagerName: string;
   busy: boolean;
+  activeAction?: ServiceAction | null;
   onAction: (serviceName: string, action: ServiceAction) => Promise<void> | void;
   onInspectDetails: (service: ManagedService) => void;
   onReadLogs: (service: ManagedService) => void;
@@ -32,6 +34,7 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
   service,
   packageManagerName,
   busy,
+  activeAction = null,
   onAction,
   onInspectDetails,
   onReadLogs,
@@ -249,8 +252,12 @@ export const ServiceCard: React.FC<ServiceCardProps> = ({
           disabled={busy || isCerbos}
           className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-50"
         >
-          <Square className="h-3.5 w-3.5 text-slate-600" />
-          Stop
+          {activeAction === "stop" ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-600" />
+          ) : (
+            <Square className="h-3.5 w-3.5 text-slate-600" />
+          )}
+          {activeAction === "stop" ? "Stopping…" : "Stop"}
         </button>
 
         <button

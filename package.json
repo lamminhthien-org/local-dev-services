@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "build:app": "tauri build",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "npm --prefix e2e test",

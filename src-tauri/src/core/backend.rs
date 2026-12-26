@@ -1,6 +1,12 @@
-use std::process::Command;
+use std::io::Read;
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use crate::models::{CatalogItem, CerbosStatus, ManagedService, OsPlatform, ServiceAction};
+
+const DEFAULT_COMMAND_TIMEOUT: Duration = Duration::from_secs(30);
+const INSTALL_COMMAND_TIMEOUT: Duration = Duration::from_secs(300);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandOutput {
@@ -19,6 +25,8 @@ impl CommandOutput {
     pub fn failure_message(&self, action: &str) -> String {
         let reason = if self.launch_error {
             "The process could not be launched.".to_string()
+        } else if self.exit_code.is_none() {
+            "The command timed out or was terminated before completing.".to_string()
         } else {
             format!("Exit code: {}.", self.exit_code.unwrap_or(-1))
         };
@@ -35,25 +43,85 @@ pub trait CommandRunner: Send + Sync {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct SystemCommandRunner;
 
+fn timeout_for_args(args: &[&str]) -> Duration {
+    if args.first().copied() == Some("install") {
+        INSTALL_COMMAND_TIMEOUT
+    } else {
+        DEFAULT_COMMAND_TIMEOUT
+    }
+}
+
 impl CommandRunner for SystemCommandRunner {
     fn run(&self, executable: &str, args: &[&str]) -> CommandOutput {
         let mut cmd = Command::new(executable);
         cmd.args(args);
         cmd.env("NONINTERACTIVE", "1");
-        cmd.stdin(std::process::Stdio::null());
-        match cmd.output() {
-            Ok(out) => CommandOutput {
-                stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-                stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
-                exit_code: out.status.code(),
-                launch_error: false,
-            },
-            Err(_) => CommandOutput {
-                stdout: String::new(),
-                stderr: String::new(),
-                exit_code: None,
-                launch_error: true,
-            },
+        cmd.env("HOMEBREW_NO_AUTO_UPDATE", "1");
+        cmd.stdin(Stdio::null());
+        cmd.stdout(Stdio::piped());
+        cmd.stderr(Stdio::piped());
+
+        let mut child = match cmd.spawn() {
+            Ok(child) => child,
+            Err(_) => {
+                return CommandOutput {
+                    stdout: String::new(),
+                    stderr: String::new(),
+                    exit_code: None,
+                    launch_error: true,
+                };
+            }
+        };
+
+        let stdout_handle = child.stdout.take().map(|mut pipe| {
+            thread::spawn(move || {
+                let mut buf = Vec::new();
+                let _ = pipe.read_to_end(&mut buf);
+                buf
+            })
+        });
+        let stderr_handle = child.stderr.take().map(|mut pipe| {
+            thread::spawn(move || {
+                let mut buf = Vec::new();
+                let _ = pipe.read_to_end(&mut buf);
+                buf
+            })
+        });
+
+        let deadline = Instant::now() + timeout_for_args(args);
+        let exit_code = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status.code(),
+                Ok(None) => {
+                    if Instant::now() >= deadline {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        break None;
+                    }
+                    thread::sleep(Duration::from_millis(50));
+                }
+                Err(_) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break None;
+                }
+            }
+        };
+
+        let stdout = stdout_handle
+            .and_then(|h| h.join().ok())
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .unwrap_or_default();
+        let stderr = stderr_handle
+            .and_then(|h| h.join().ok())
+            .map(|b| String::from_utf8_lossy(&b).into_owned())
+            .unwrap_or_default();
+
+        CommandOutput {
+            stdout,
+            stderr,
+            exit_code,
+            launch_error: false,
         }
     }
 }

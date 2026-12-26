@@ -31,6 +31,10 @@ export default function App() {
   const [snapshot, setSnapshot] = useState<AppSnapshot | null>(null);
   const [initialLoading, setInitialLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [activeServiceAction, setActiveServiceAction] = useState<{
+    serviceId: string;
+    action: ServiceAction;
+  } | null>(null);
   const [activeTab, setActiveTab] = useState<NavTab>("services");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -164,9 +168,14 @@ export default function App() {
 
   const handleServiceAction = useCallback(
     async (serviceName: string, action: ServiceAction) => {
-      await runAction(`${action} ${serviceName}`, () =>
-        api.performServiceAction(serviceName, action),
-      );
+      setActiveServiceAction({ serviceId: serviceName, action });
+      try {
+        await runAction(`${action} ${serviceName}`, () =>
+          api.performServiceAction(serviceName, action),
+        );
+      } finally {
+        setActiveServiceAction(null);
+      }
     },
     [runAction],
   );
@@ -359,6 +368,12 @@ export default function App() {
       />
 
       <main className="flex-1 overflow-y-auto">
+        {busy && activityLabel && (
+          <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-amber-200 bg-amber-50/95 px-6 py-2 text-xs font-medium text-amber-900 backdrop-blur-xs">
+            <RefreshCw className="h-3.5 w-3.5 animate-spin text-amber-700" />
+            <span>Working: {activityLabel}…</span>
+          </div>
+        )}
         <div className="mx-auto max-w-5xl space-y-4 p-6">
           {errorMessage && (
             <ErrorBanner
@@ -381,6 +396,7 @@ export default function App() {
             <ServicesPage
               snapshot={snapshot}
               busy={busy}
+              activeServiceAction={activeServiceAction}
               onRefresh={handleRefresh}
               onServiceAction={handleServiceAction}
               onInstallCerbos={handleInstallCerbos}
